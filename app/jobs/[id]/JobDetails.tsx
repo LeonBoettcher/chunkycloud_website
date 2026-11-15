@@ -202,9 +202,6 @@ const JobDetails = ({
       canvas.height = height;
       const ctx = canvas.getContext("2d")!;
 
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, width, height);
-
       await Promise.all(
         tiles.map(async (tile: any) => {
           if (!tile.url) {
