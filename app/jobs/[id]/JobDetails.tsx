@@ -184,12 +184,21 @@ const JobDetails = ({
     let cancelled = false;
     let blobUrl: string | null = null;
     async function render() {
+      const seen = new Set<string>();
+      const previewTiles = tiles.filter((tile) => {
+        const key = `${tile.x},${tile.y},${tile.width},${tile.height}`;
+        if (!tile.url || seen.has(key)) {
+          return false;
+        }
+        seen.add(key);
+        return true;
+      });
       const width = Math.max(
-        ...tiles.map((tile: any) => tile.x + tile.width),
+        ...tiles.map((tile) => tile.x + tile.width),
         0,
       );
       const height = Math.max(
-        ...tiles.map((tile: any) => tile.y + tile.height),
+        ...tiles.map((tile) => tile.y + tile.height),
         0,
       );
 
@@ -203,7 +212,7 @@ const JobDetails = ({
       const ctx = canvas.getContext("2d")!;
 
       await Promise.all(
-        tiles.map(async (tile: any) => {
+        previewTiles.map(async (tile) => {
           if (!tile.url) {
             return;
           }
