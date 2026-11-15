@@ -55,7 +55,9 @@ const JobCards = ({
         const result = await getJobs({
           client: publicClient,
           query: {
-            status,
+            status: status.includes("running")
+              ? [...status, "merge_pending", "merge_running"]
+              : status,
             sort,
             order,
             page,
