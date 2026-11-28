@@ -6,15 +6,29 @@ import JobCards from "./JobCards";
 import LoadingCards from "./LoadingCards";
 import type { JobStatus } from "../../lib/api-client";
 import { useSession } from "../auth/components/SessionProvider";
+import {
+  ArrowsUpDownIcon,
+  CheckIcon,
+  PlayIcon,
+  ClockIcon,
+  DocumentTextIcon,
+  XMarkIcon,
+  GlobeAltIcon,
+  LockClosedIcon,
+  ChevronDownIcon,
+} from "@heroicons/react/24/outline";
+import styles from "./JobFilters.module.css";
+import SegmentedSelector from "../../components/SegmentedSelector";
 
-// TODO: Add a clear prompt/CTA for users who are not logged in.
-const statusOptions: JobStatus[] = [
-  "draft",
-  "queued",
-  "running",
-  "completed",
-  "aborted",
-];
+const statusFilters = [
+  { value: "completed", label: "Completed", icon: CheckIcon },
+  { value: "running", label: "Running", icon: PlayIcon },
+  { value: "queued", label: "Queued", icon: ClockIcon },
+  { value: "draft", label: "Draft", icon: DocumentTextIcon },
+  { value: "aborted", label: "Aborted", icon: XMarkIcon },
+] as const;
+const statusOptions: JobStatus[] = statusFilters.map(({ value }) => value);
+type VisibilityFilter = "all" | "public" | "private";
 
 type SortOption = "createdAt" | "startedAt" | "finishedAt";
 type OrderOption = "asc" | "desc";
@@ -22,23 +36,26 @@ type OrderOption = "asc" | "desc";
 export default function JobsPage() {
   const session = useSession();
   const { isLoggedIn } = session;
-  const userId =
-    "userId" in session && typeof session.userId === "number"
-      ? session.userId
-      : undefined;
   const [selectedStatus, setSelectedStatus] =
     useState<JobStatus[]>(statusOptions);
   const [selectedSort, setSelectedSort] = useState<SortOption>("createdAt");
   const [selectedOrder, setSelectedOrder] = useState<OrderOption>("desc");
-  const [isPublic, setIsPublic] = useState(true);
+  const [visibility, setVisibility] = useState<VisibilityFilter>("all");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageLimit, setPageLimit] = useState(25);
+  const pageLimit = 25;
   const [totalPages, setTotalPages] = useState(1);
   const [jobsAreEmpty, setJobsAreEmpty] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setVisibility((current) => (current === "private" ? "all" : current));
+    }
+  }, [isLoggedIn]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedStatus, selectedSort, selectedOrder, isPublic, pageLimit]);
+  }, [selectedStatus, selectedSort, selectedOrder, visibility, pageLimit]);
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -46,31 +63,22 @@ export default function JobsPage() {
     }
   }, [currentPage, totalPages]);
 
+  const allStatuses = selectedStatus.length === statusOptions.length;
   const toggleStatus = (status: JobStatus) => {
-    setSelectedStatus((current) =>
-      current.includes(status)
+    setSelectedStatus((current) => {
+      if (current.length === statusOptions.length) return [status];
+      const next = current.includes(status)
         ? current.filter((value) => value !== status)
-        : [...current, status],
-    );
+        : [...current, status];
+      return next.length ? next : statusOptions;
+    });
   };
 
-  const resetFilters = () => {
-    setSelectedStatus(statusOptions);
-    setSelectedSort("createdAt");
-    setSelectedOrder("desc");
-    setIsPublic(true);
-    setPageLimit(25);
-  };
-
-  const createdByUserId = isLoggedIn && !isPublic ? userId : undefined;
-
-  const visiblePages = [...new Set([
-    1,
-    currentPage - 1,
-    currentPage,
-    currentPage + 1,
-    totalPages,
-  ])].filter((page) => page >= 1 && page <= totalPages).sort((a, b) => a - b);
+  const visiblePages = [
+    ...new Set([1, currentPage - 1, currentPage, currentPage + 1, totalPages]),
+  ]
+    .filter((page) => page >= 1 && page <= totalPages)
+    .sort((a, b) => a - b);
   const paginationItems: Array<number | string> = [];
   visiblePages.forEach((page, index) => {
     const previousPage = visiblePages[index - 1];
@@ -112,87 +120,94 @@ export default function JobsPage() {
             Jobs
           </h1>
 
-          <div className="flex flex-col gap-4 rounded-box bg-base-200/95 p-4 text-base-content shadow-sm backdrop-blur-md xl:flex-row xl:items-end xl:justify-between">
-            <fieldset className="min-w-0">
-              <legend className="mb-2 text-sm font-medium text-base-content/80">
-                Status
-              </legend>
-              <div className="flex flex-wrap gap-1.5">
-                {statusOptions.map((status) => {
-                  const isActive = selectedStatus.includes(status);
-                  return (
-                    <button
-                      key={status}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => toggleStatus(status)}
-                      className={`btn btn-sm rounded-full border-0 capitalize ${
-                        isActive
-                          ? "btn-primary"
-                          : "btn-ghost text-base-content/80"
-                      }`}
-                    >
-                      {status === "aborted" ? "Cancelled" : status}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-none">
-                <span className="text-sm font-medium text-base-content/80">Sort by</span>
-                <select
-                  className="select select-sm w-full bg-base-100 sm:w-32"
-                  value={selectedSort}
-                  onChange={(event) => setSelectedSort(event.target.value as SortOption)}
-                >
-                  <option value="createdAt">Created</option>
-                  <option value="startedAt">Started</option>
-                  <option value="finishedAt">Finished</option>
-                </select>
-              </label>
-              <label className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-none">
-                <span className="text-sm font-medium text-base-content/80">Order</span>
-                <select
-                  className="select select-sm w-full bg-base-100 sm:w-36"
-                  value={selectedOrder}
-                  onChange={(event) => setSelectedOrder(event.target.value as OrderOption)}
-                >
-                  <option value="desc">Newest first</option>
-                  <option value="asc">Oldest first</option>
-                </select>
-              </label>
-              {isLoggedIn && (
-                <fieldset>
-                  <legend className="mb-2 text-sm font-medium text-base-content/80">Show</legend>
-                  <div className="join">
-                    <button
-                      type="button"
-                      className={`btn btn-sm join-item ${isPublic ? "btn-primary" : "btn-ghost"}`}
-                      aria-pressed={isPublic}
-                      onClick={() => setIsPublic(true)}
-                    >
-                      Public jobs
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-sm join-item ${!isPublic ? "btn-primary" : "btn-ghost"}`}
-                      aria-pressed={!isPublic}
-                      onClick={() => setIsPublic(false)}
-                    >
-                      My jobs
-                    </button>
-                  </div>
-                </fieldset>
-              )}
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm text-base-content/80"
-                onClick={resetFilters}
+          <div
+            className="flex flex-wrap items-center gap-3"
+            aria-label="Job filters"
+          >
+            <label
+              className={`relative flex h-11 items-center gap-2 rounded-box px-3 ${styles.filterGroup}`}
+            >
+              <ArrowsUpDownIcon
+                className="h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <select
+                aria-label="Sort jobs"
+                className="select select-ghost select-sm h-full w-auto appearance-none border-0 bg-none pl-0 pr-6 text-sm focus:outline-none"
+                value={`${selectedSort}:${selectedOrder}`}
+                onChange={(event) => {
+                  const [sort, order] = event.target.value.split(":");
+                  setSelectedSort(sort as SortOption);
+                  setSelectedOrder(order as OrderOption);
+                }}
               >
-                Reset
-              </button>
+                <option value="createdAt:desc">Sort: Newest</option>
+                <option value="createdAt:asc">Sort: Oldest</option>
+                <option value="startedAt:desc">Sort: Recently started</option>
+                <option value="startedAt:asc">Sort: Earliest started</option>
+                <option value="finishedAt:desc">Sort: Recently finished</option>
+                <option value="finishedAt:asc">Sort: Earliest finished</option>
+              </select>
+              <ChevronDownIcon
+                className="pointer-events-none absolute right-3 h-3.5 w-3.5"
+                aria-hidden="true"
+              />
+            </label>
+
+            <div
+              className="hidden h-8 w-px bg-white/15 xl:block"
+              aria-hidden="true"
+            />
+
+            <SegmentedSelector<JobStatus | "all">
+              label="Job status"
+              value={allStatuses ? "all" : selectedStatus}
+              options={[
+                { value: "all", label: "All" },
+                ...statusFilters.map(({ value, label, icon: Icon }) => ({
+                  value,
+                  label,
+                  icon: <Icon className="h-4 w-4" aria-hidden="true" />,
+                })),
+              ]}
+              onChange={(status) => {
+                if (status === "all") setSelectedStatus(statusOptions);
+                else toggleStatus(status);
+              }}
+            />
+
+            <div
+              className="hidden h-8 w-px bg-white/15 xl:block"
+              aria-hidden="true"
+            />
+            <SegmentedSelector<VisibilityFilter>
+              label="Job visibility"
+              value={visibility}
+              onChange={setVisibility}
+              options={[
+                { value: "all", label: "All" },
+                {
+                  value: "public",
+                  label: "Public",
+                  icon: <GlobeAltIcon className="h-4 w-4" aria-hidden="true" />,
+                },
+                {
+                  value: "private",
+                  label: "Private",
+                  icon: <LockClosedIcon className="h-4 w-4" aria-hidden="true" />,
+                  disabled: !isLoggedIn,
+                  title: !isLoggedIn ? "Sign in to see your private jobs" : undefined,
+                },
+              ]}
+            />
+            <div className="flex h-11 w-8 shrink-0 items-center justify-center">
+              {isLoading && (
+                <span
+                  className="loading loading-spinner loading-md text-violet-300"
+                  role="status"
+                  aria-label="Loading jobs"
+                />
+              )}
             </div>
           </div>
         </header>
@@ -201,7 +216,9 @@ export default function JobsPage() {
           {jobsAreEmpty && (
             <div className="flex w-full justify-center px-4 pb-8">
               <div className="mx-auto max-w-xl rounded-2xl border border-base-300/80 bg-base-100/90 p-8 text-center shadow-xl backdrop-blur-sm">
-                <h2 className="text-xl font-semibold text-base-content">No matching jobs</h2>
+                <h2 className="text-xl font-semibold text-base-content">
+                  No matching jobs
+                </h2>
                 <p className="mt-3 text-base-content/80">
                   Try changing your filters or create a new render job.
                 </p>
@@ -221,29 +238,37 @@ export default function JobsPage() {
             </div>
           )}
 
-          <div className={`${jobsAreEmpty ? "hidden" : "grid"} grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4`}>
+          <div
+            className={`relative ${jobsAreEmpty ? "hidden" : "grid"} grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4`}
+          >
             <Suspense fallback={<LoadingCards />}>
               <JobCards
                 status={selectedStatus}
                 sort={selectedSort}
                 order={selectedOrder}
-                createdBy={createdByUserId}
+                visibility={visibility}
                 page={currentPage}
                 limit={pageLimit}
                 onPaginationInfo={setTotalPages}
                 onEmptyState={setJobsAreEmpty}
+                onLoadingChange={setIsLoading}
               />
             </Suspense>
           </div>
           {totalPages > 1 && !jobsAreEmpty && (
-            <nav aria-label="Jobs pagination" className="mt-6 flex justify-center">
+            <nav
+              aria-label="Jobs pagination"
+              className="mt-6 flex justify-center"
+            >
               <div className="join shadow-sm">
                 <button
                   type="button"
                   className="btn btn-sm join-item min-w-8 px-2"
                   aria-label="Previous page"
                   disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                  onClick={() =>
+                    setCurrentPage((page) => Math.max(1, page - 1))
+                  }
                 >
                   &lt;
                 </button>
@@ -260,7 +285,11 @@ export default function JobsPage() {
                       {item}
                     </button>
                   ) : (
-                    <span key={item} className="btn btn-sm join-item min-w-8 px-2 cursor-default" aria-hidden="true">
+                    <span
+                      key={item}
+                      className="btn btn-sm join-item min-w-8 px-2 cursor-default"
+                      aria-hidden="true"
+                    >
                       …
                     </span>
                   ),
@@ -270,7 +299,9 @@ export default function JobsPage() {
                   className="btn btn-sm join-item min-w-8 px-2"
                   aria-label="Next page"
                   disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                  onClick={() =>
+                    setCurrentPage((page) => Math.min(totalPages, page + 1))
+                  }
                 >
                   &gt;
                 </button>

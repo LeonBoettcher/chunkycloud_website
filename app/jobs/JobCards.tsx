@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import { useSession } from "../../app/auth/components/SessionProvider";
 import type { UserJobItem } from "../../lib/api-client";
 import { getJobs } from "../../lib/api-client";
+import { publicApiClient } from "../../lib/publicApiClient";
 
 import getStatusTag from "../../components/Job/getStatusTag";
 import type { JobStatus } from "../../lib/api-client";
@@ -21,10 +22,12 @@ type JobCardsProps = {
   sort?: "createdAt" | "startedAt" | "finishedAt";
   order?: "asc" | "desc";
   createdBy?: number;
+  visibility?: "all" | "public" | "private";
   page?: number;
   limit?: number;
   onPaginationInfo?: (totalPages: number) => void;
   onEmptyState?: (empty: boolean) => void;
+  onLoadingChange?: (loading: boolean) => void;
 };
 
 const JobCards = ({
@@ -32,12 +35,14 @@ const JobCards = ({
   sort = "createdAt",
   order = "desc",
   createdBy,
+  visibility = "all",
   page = 1,
   limit = 100,
   onPaginationInfo,
   onEmptyState,
+  onLoadingChange,
 }: JobCardsProps) => {
-  const { publicClient } = useSession();
+  const { publicClient, userId, isLoggedIn } = useSession();
 
   const [jobs, setJobs] = useState<UserJobItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,37 +61,59 @@ const JobCards = ({
     const fetchJobs = async () => {
       try {
         setLoading(true);
+        onLoadingChange?.(true);
         setErrorMsg("");
 
-        const result = await getJobs({
-          client: publicClient,
+        const fetchPage = (sourcePage: number, sourceLimit: number) => getJobs({
+          client: visibility === "public" ? publicApiClient : publicClient,
           query: {
             status: status.includes("running")
               ? [...status, "merge_pending", "merge_running"]
               : status,
             sort,
             order,
-            page,
-            limit,
-            createdBy,
+            page: sourcePage,
+            limit: sourceLimit,
+            createdBy: visibility === "private" && Number.isSafeInteger(Number(userId))
+              ? Number(userId)
+              : createdBy,
           },
           signal: ac.signal,
         });
-        ac.signal.throwIfAborted();
-
-        const statusCode = result.response.status;
-
-        if (statusCode === 400) {
-          setErrorMsg("Error Code 400: Bad Request");
+        let items: UserJobItem[];
+        let totalCount: number;
+        if (visibility === "private") {
+          // The API has no visibility query. Filter all owner pages before
+          // paginating so public jobs cannot skew the private page counts.
+          const privateJobs: UserJobItem[] = [];
+          let sourcePage = 1;
+          let scanned = 0;
+          let sourceTotal = isLoggedIn ? Infinity : 0;
+          while (scanned < sourceTotal) {
+            const result = await fetchPage(sourcePage, 100);
+            ac.signal.throwIfAborted();
+            sourceTotal = result.data.extra.totalCount;
+            if (result.data.data.length === 0) break;
+            scanned += result.data.data.length;
+            privateJobs.push(...result.data.data.filter((job) => job.visibility === "private"));
+            sourcePage += 1;
+          }
+          totalCount = privateJobs.length;
+          items = limit > 0
+            ? privateJobs.slice((page - 1) * limit, page * limit)
+            : privateJobs;
+        } else {
+          const result = await fetchPage(page, limit);
+          ac.signal.throwIfAborted();
+          items = result.data.data;
+          totalCount = result.data.extra.totalCount;
         }
-
-        const { totalCount } = result.data.extra;
         const totalPages =
           limit > 0 ? Math.max(1, Math.ceil(totalCount / limit)) : 1;
 
-        setJobs(result.data.data);
+        setJobs(items);
         onPaginationInfo?.(totalPages);
-        onEmptyState?.(result.data.data.length === 0);
+        onEmptyState?.(items.length === 0);
       } catch (err) {
         if (!ac.signal.aborted) {
           console.error(err);
@@ -97,6 +124,7 @@ const JobCards = ({
           window.clearTimeout(timeoutId);
           setShowLoadingFallback(false);
           setLoading(false);
+          onLoadingChange?.(false);
         }
       }
     };
@@ -115,7 +143,11 @@ const JobCards = ({
     limit,
     onPaginationInfo,
     createdBy,
+    visibility,
+    userId,
+    isLoggedIn,
     onEmptyState,
+    onLoadingChange,
   ]);
 
   const isInitialLoading = loading && jobs.length === 0;
@@ -136,11 +168,6 @@ const JobCards = ({
 
   return (
     <>
-      {loading && jobs.length > 0 && (
-        <div className="col-span-full flex justify-center pb-2">
-          <div className="badge badge-info badge-soft">Updating filters...</div>
-        </div>
-      )}
       {jobs.map((job) => {
         const imageSrc = job.thumbnailUrl ?? "/images/blueprint.webp";
 
