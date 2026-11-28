@@ -151,7 +151,7 @@ export default function Stats({ initialStats = defaultStats }: StatsProps) {
     }
 
     loadStats();
-    const interval = setInterval(loadStats, 30_000);
+    const interval = setInterval(loadStats, 10_000);
     return () => {
       stale = true;
       clearInterval(interval);
@@ -491,7 +491,7 @@ export default function Stats({ initialStats = defaultStats }: StatsProps) {
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75 motion-reduce:animate-none" />
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
         </span>
-        <span>Stats are updated every 30 seconds.</span>
+        <span>Stats are updated every 10 seconds.</span>
       </div>
     </div>
   );
