@@ -9,7 +9,7 @@ const Footer = () => {
       <aside>
         <img src="/logo.svg" alt="ChunkyCloud Logo" className="w-16 h-16" />
         <p className="font-bold">ChunkyCloud</p>
-        <p className="text-sm text-gray-500">A Distributed Rendering Service</p>
+        <p className="text-sm text-base-content/80">A distributed rendering service for Chunky.</p>
       </aside>
       <nav>
         <h6 className="footer-title">Chunky</h6>
