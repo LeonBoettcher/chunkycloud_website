@@ -39,7 +39,10 @@ const JobDetails = ({
   useEffect(() => setMounted(true), []);
   const locale = mounted ? undefined : "en-US";
   const formatDate = (date: string) =>
-    new Date(date).toLocaleString(locale, mounted ? undefined : { timeZone: "UTC" });
+    new Date(date).toLocaleString(
+      locale,
+      mounted ? undefined : { timeZone: "UTC" },
+    );
 
   const [job, setJob] = useState<UserJob | null>(initialJob);
   const [loading, setLoading] = useState(!initialJob);
@@ -172,8 +175,8 @@ const JobDetails = ({
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const previewImageUrl =
     job?.status === "completed"
-      ? resultImageUrl ?? job.thumbnailUrl
-      : imageUrl ?? job?.thumbnailUrl;
+      ? (resultImageUrl ?? job.thumbnailUrl)
+      : (imageUrl ?? job?.thumbnailUrl);
 
   useLayoutEffect(() => {
     if (job?.status === "completed") {
@@ -193,22 +196,13 @@ const JobDetails = ({
         seen.add(key);
         return true;
       });
-      const width = Math.max(
-        ...tiles.map((tile) => tile.x + tile.width),
-        0,
-      );
-      const height = Math.max(
-        ...tiles.map((tile) => tile.y + tile.height),
-        0,
-      );
-
-      if (width === 0 || height === 0) {
-        return;
-      }
 
       const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = job?.width ?? 0;
+      canvas.height = job?.height ?? 0;
+      if (canvas.width === 0 || canvas.height === 0) {
+        return;
+      }
       const ctx = canvas.getContext("2d")!;
 
       await Promise.all(
@@ -260,7 +254,7 @@ const JobDetails = ({
         }
       };
     }
-  }, [id, job?.status, tiles]);
+  }, [id, job?.status, job?.width, job?.height, tiles]);
 
   if (loading) {
     return (
@@ -385,25 +379,19 @@ const JobDetails = ({
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                   <span className="font-semibold">Created at:</span>
                   <span className="font-mono text-sm">
-                    {job.startedAt
-                      ? formatDate(job.startedAt)
-                      : "n/a"}
+                    {job.startedAt ? formatDate(job.startedAt) : "n/a"}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                   <span className="font-semibold">Started at:</span>
                   <span className="font-mono text-sm">
-                    {job.startedAt
-                      ? formatDate(job.startedAt)
-                      : "n/a"}
+                    {job.startedAt ? formatDate(job.startedAt) : "n/a"}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                   <span className="font-semibold">Finished at:</span>
                   <span className="font-mono text-sm">
-                    {job.finishedAt
-                      ? formatDate(job.finishedAt)
-                      : "n/a"}
+                    {job.finishedAt ? formatDate(job.finishedAt) : "n/a"}
                   </span>
                 </div>
               </div>
@@ -518,10 +506,8 @@ const JobDetails = ({
           {job.expiresAt && (
             <div className="mt-3 px-3 py-2 text-sm text-gray-400">
               This job will be deleted after{" "}
-              <time dateTime={job.expiresAt}>
-                {formatDate(job.expiresAt)}
-              </time>
-              . Remember to download the results before that date.
+              <time dateTime={job.expiresAt}>{formatDate(job.expiresAt)}</time>.
+              Remember to download the results before that date.
             </div>
           )}
         </div>
