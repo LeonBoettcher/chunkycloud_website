@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import JobCards from "./JobCards";
-import { Squares2X2Icon } from "@heroicons/react/20/solid";
 import LoadingCards from "./LoadingCards";
 import type { JobStatus } from "../../lib/api-client";
 import { useSession } from "../auth/components/SessionProvider";
@@ -65,131 +64,146 @@ export default function JobsPage() {
 
   const createdByUserId = isLoggedIn && !isPublic ? userId : undefined;
 
+  const visiblePages = [...new Set([
+    1,
+    currentPage - 1,
+    currentPage,
+    currentPage + 1,
+    totalPages,
+  ])].filter((page) => page >= 1 && page <= totalPages).sort((a, b) => a - b);
+  const paginationItems: Array<number | string> = [];
+  visiblePages.forEach((page, index) => {
+    const previousPage = visiblePages[index - 1];
+    if (previousPage != null && page - previousPage === 2) {
+      paginationItems.push(previousPage + 1);
+    } else if (previousPage != null && page - previousPage > 2) {
+      paginationItems.push(`gap-${previousPage}`);
+    }
+    paginationItems.push(page);
+  });
+
   return (
-    <div
-      className="hero min-h-screen relative"
-      style={{
-        backgroundImage: "url(/images/boscawinks-Give_that_back.webp)",
-      }}
-    >
+    <div className="relative isolate flex-1 bg-slate-950">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[min(100%,64rem)] bg-cover bg-center"
+        style={{
+          backgroundImage: "url(/images/boscawinks-Give_that_back.webp)",
+        }}
+      >
+        <div
+          className="absolute inset-0 backdrop-blur-sm"
+          style={{
+            backgroundImage: [
+              "linear-gradient(to bottom, rgba(2,6,23,0.05), var(--color-slate-950))",
+              "linear-gradient(135deg, rgba(15,23,42,0.92), rgba(23,37,84,0.65) 50%, rgba(30,58,138,0.45))",
+            ].join(", "),
+          }}
+        />
+      </div>
       <div className="absolute bottom-2 left-2 z-10 text-white/90">
         <Link href="https://www.planetminecraft.com/member/boscawinks/">
           &ldquo;Give that back&rdquo; by boscawinks
         </Link>
       </div>
-      <div className="mx-auto w-full max-w-full px-4 sm:px-6 lg:px-8">
-        <div className="sticky top-16 z-20 mt-0 flex items-center justify-between rounded-2xl border border-white/10 bg-slate-800/70 px-5 py-4 shadow-lg backdrop-blur-md sm:px-7">
-          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+      <div className="relative z-10 mx-auto w-full max-w-full px-4 sm:px-6 lg:px-8">
+        <header className="pt-6">
+          <h1 className="mb-6 text-2xl font-bold tracking-tight text-base-content sm:text-3xl">
             Jobs
           </h1>
 
-          <div className="group relative">
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm text-gray-300 hover:text-white"
-            >
-              <Squares2X2Icon className="h-5 w-5" />
-            </button>
-
-            <div className="pointer-events-none invisible absolute right-0 top-full z-20 mt-2 w-[min(36rem,calc(100vw-2rem))] translate-y-2 opacity-0 transition-all duration-200 group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
-              <div className="card border border-base-300/80 bg-gray-900/90 shadow-xl backdrop-blur">
-                <div className="card-body gap-4 p-4 sm:p-6">
-                  <div className="label pb-1">
-                    <span className="label-text">Sort by</span>
-                  </div>
-                  <div className="grid gap-3 border-t border-base-300/70 pt-4 md:grid-cols-[1.2fr_1fr] xl:grid-cols-[1.2fr_1fr_auto]">
-                    <label className="form-control w-full">
-                      <div className="join w-full">
-                        <select
-                          className="select select-bordered select-sm join-item h-10 w-full min-w-0"
-                          value={selectedSort}
-                          onChange={(event) =>
-                            setSelectedSort(event.target.value as SortOption)
-                          }
-                        >
-                          <option value="createdAt">Created</option>
-                          <option value="startedAt">Started</option>
-                          <option value="finishedAt">Finished</option>
-                        </select>
-                        <button
-                          type="button"
-                          className="btn btn-info btn-sm join-item h-10 min-w-12 px-3"
-                          onClick={() =>
-                            setSelectedOrder((current) =>
-                              current === "asc" ? "desc" : "asc",
-                            )
-                          }
-                          aria-label={`Sort ${selectedOrder === "asc" ? "descending" : "ascending"}`}
-                          title={
-                            selectedOrder === "asc" ? "Descending" : "Ascending"
-                          }
-                        >
-                          <span className="text-base leading-none">
-                            {selectedOrder === "asc" ? "↑" : "↓"}
-                          </span>
-                        </button>
-                      </div>
-                    </label>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {statusOptions.map((status) => {
-                        const isActive = selectedStatus.includes(status);
-
-                        return (
-                          <button
-                            key={status}
-                            type="button"
-                            onClick={() => toggleStatus(status)}
-                            className={`rounded-full border px-3 py-1.5 text-sm font-medium capitalize transition-all ${
-                              isActive
-                                ? "border-blue-400 bg-gray-600/20 text-gray-100 shadow-[0_0_0_1px_rgba(34,211,238,0.2)]"
-                                : "border-gray-600 bg-gray-800/70 text-gray-300 hover:border-gray-500 hover:text-white"
-                            }`}
-                          >
-                            {status}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <fieldset className="fieldset">
-                        <legend className="fieldset-legend">public</legend>
-                        <label className="label">
-                          <input
-                            type="checkbox"
-                            checked={isPublic}
-                            className="toggle toggle-success"
-                            onChange={() => setIsPublic(!isPublic)}
-                            value="public"
-                          />
-                        </label>
-                      </fieldset>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 md:justify-end">
-                      <button
-                        type="button"
-                        className="btn btn-info btn-sm"
-                        onClick={resetFilters}
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  </div>
-                </div>
+          <div className="flex flex-col gap-4 rounded-box bg-base-200/95 p-4 text-base-content shadow-sm backdrop-blur-md xl:flex-row xl:items-end xl:justify-between">
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-medium text-base-content/80">
+                Status
+              </legend>
+              <div className="flex flex-wrap gap-1.5">
+                {statusOptions.map((status) => {
+                  const isActive = selectedStatus.includes(status);
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => toggleStatus(status)}
+                      className={`btn btn-sm rounded-full border-0 capitalize ${
+                        isActive
+                          ? "btn-primary"
+                          : "btn-ghost text-base-content/80"
+                      }`}
+                    >
+                      {status === "aborted" ? "Cancelled" : status}
+                    </button>
+                  );
+                })}
               </div>
+            </fieldset>
+
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-none">
+                <span className="text-sm font-medium text-base-content/80">Sort by</span>
+                <select
+                  className="select select-sm w-full bg-base-100 sm:w-32"
+                  value={selectedSort}
+                  onChange={(event) => setSelectedSort(event.target.value as SortOption)}
+                >
+                  <option value="createdAt">Created</option>
+                  <option value="startedAt">Started</option>
+                  <option value="finishedAt">Finished</option>
+                </select>
+              </label>
+              <label className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-none">
+                <span className="text-sm font-medium text-base-content/80">Order</span>
+                <select
+                  className="select select-sm w-full bg-base-100 sm:w-36"
+                  value={selectedOrder}
+                  onChange={(event) => setSelectedOrder(event.target.value as OrderOption)}
+                >
+                  <option value="desc">Newest first</option>
+                  <option value="asc">Oldest first</option>
+                </select>
+              </label>
+              {isLoggedIn && (
+                <fieldset>
+                  <legend className="mb-2 text-sm font-medium text-base-content/80">Show</legend>
+                  <div className="join">
+                    <button
+                      type="button"
+                      className={`btn btn-sm join-item ${isPublic ? "btn-primary" : "btn-ghost"}`}
+                      aria-pressed={isPublic}
+                      onClick={() => setIsPublic(true)}
+                    >
+                      Public jobs
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm join-item ${!isPublic ? "btn-primary" : "btn-ghost"}`}
+                      aria-pressed={!isPublic}
+                      onClick={() => setIsPublic(false)}
+                    >
+                      My jobs
+                    </button>
+                  </div>
+                </fieldset>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm text-base-content/80"
+                onClick={resetFilters}
+              >
+                Reset
+              </button>
             </div>
           </div>
-        </div>
+        </header>
 
-        <section className="pt-6 pb-24">
+        <section className="pt-6 pb-12">
           {jobsAreEmpty && (
             <div className="flex w-full justify-center px-4 pb-8">
               <div className="mx-auto max-w-xl rounded-2xl border border-base-300/80 bg-base-100/90 p-8 text-center shadow-xl backdrop-blur-sm">
-                <h1 className="text-3xl font-bold text-white">Jobs</h1>
-                <p className="mt-4 text-gray-400">
-                  You need to create a render job first.
+                <h2 className="text-xl font-semibold text-base-content">No matching jobs</h2>
+                <p className="mt-3 text-base-content/80">
+                  Try changing your filters or create a new render job.
                 </p>
                 <div className="mt-6 flex justify-center gap-3">
                   <Link
@@ -207,105 +221,62 @@ export default function JobsPage() {
             </div>
           )}
 
-          {!jobsAreEmpty && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-9 gap-4">
-              <Suspense fallback={<LoadingCards />}>
-                <JobCards
-                  status={selectedStatus}
-                  sort={selectedSort}
-                  order={selectedOrder}
-                  createdBy={!isPublic && isLoggedIn ? userId : undefined}
-                  page={currentPage}
-                  limit={pageLimit}
-                  onPaginationInfo={setTotalPages}
-                  onEmptyState={setJobsAreEmpty}
-                />
-              </Suspense>
-            </div>
-          )}
-          {totalPages > 1 && !jobsAreEmpty ? (
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-base-300/80 bg-base-100/85 px-4 py-3 text-sm text-base-content shadow-sm">
-              <button
-                type="button"
-                className="btn btn-info btn-sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(1)}
-              >
-                First
-              </button>
-              <button
-                type="button"
-                className="btn btn-info btn-sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-              >
-                Prev
-              </button>
-              {(() => {
-                const visibleButtons = 5;
-                const startPage = Math.max(
-                  1,
-                  Math.min(
-                    currentPage - Math.floor(visibleButtons / 2),
-                    Math.max(1, totalPages - visibleButtons + 1),
+          <div className={`${jobsAreEmpty ? "hidden" : "grid"} grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4`}>
+            <Suspense fallback={<LoadingCards />}>
+              <JobCards
+                status={selectedStatus}
+                sort={selectedSort}
+                order={selectedOrder}
+                createdBy={createdByUserId}
+                page={currentPage}
+                limit={pageLimit}
+                onPaginationInfo={setTotalPages}
+                onEmptyState={setJobsAreEmpty}
+              />
+            </Suspense>
+          </div>
+          {totalPages > 1 && !jobsAreEmpty && (
+            <nav aria-label="Jobs pagination" className="mt-6 flex justify-center">
+              <div className="join shadow-sm">
+                <button
+                  type="button"
+                  className="btn btn-sm join-item min-w-8 px-2"
+                  aria-label="Previous page"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                >
+                  &lt;
+                </button>
+                {paginationItems.map((item) =>
+                  typeof item === "number" ? (
+                    <button
+                      key={item}
+                      type="button"
+                      className={`btn btn-sm join-item min-w-8 px-2 ${item === currentPage ? "btn-primary" : ""}`}
+                      aria-label={`Page ${item}`}
+                      aria-current={item === currentPage ? "page" : undefined}
+                      onClick={() => setCurrentPage(item)}
+                    >
+                      {item}
+                    </button>
+                  ) : (
+                    <span key={item} className="btn btn-sm join-item min-w-8 px-2 cursor-default" aria-hidden="true">
+                      …
+                    </span>
                   ),
-                );
-                const endPage = Math.min(
-                  totalPages,
-                  startPage + visibleButtons - 1,
-                );
-
-                return (
-                  <>
-                    {startPage > 1 && (
-                      <span className="px-2 text-base-content/60">...</span>
-                    )}
-                    {Array.from(
-                      { length: endPage - startPage + 1 },
-                      (_, index) => {
-                        const page = startPage + index;
-                        return (
-                          <button
-                            key={page}
-                            type="button"
-                            className={`btn btn-sm ${
-                              page === currentPage
-                                ? "btn-primary"
-                                : "btn-info btn-outline"
-                            }`}
-                            onClick={() => setCurrentPage(page)}
-                          >
-                            {page}
-                          </button>
-                        );
-                      },
-                    )}
-                    {endPage < totalPages && (
-                      <span className="px-2 text-base-content/60">...</span>
-                    )}
-                  </>
-                );
-              })()}
-              <button
-                type="button"
-                className="btn btn-info btn-sm"
-                disabled={currentPage === totalPages}
-                onClick={() =>
-                  setCurrentPage(Math.min(totalPages, currentPage + 1))
-                }
-              >
-                Next
-              </button>
-              <button
-                type="button"
-                className="btn btn-info btn-sm"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage(totalPages)}
-              >
-                Last
-              </button>
-            </div>
-          ) : null}
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm join-item min-w-8 px-2"
+                  aria-label="Next page"
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                >
+                  &gt;
+                </button>
+              </div>
+            </nav>
+          )}
         </section>
       </div>
     </div>
