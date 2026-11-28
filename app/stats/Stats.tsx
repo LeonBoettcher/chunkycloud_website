@@ -12,6 +12,7 @@ const seriesConfig = [
   { key: "connected", label: "Connected render nodes", color: "#60a5fa" },
   { key: "rendering", label: "Running render nodes", color: "#34d399" },
   { key: "jobs", label: "Jobs", color: "#fbbf24" },
+  { key: "tasks", label: "Tasks", color: "#a78bfa" },
   { key: "sps", label: "SPS", color: "#f472b6" },
 ] as const;
 
@@ -20,6 +21,7 @@ type HistoryPoint = {
   connected: number | null;
   rendering: number | null;
   jobs: number | null;
+  tasks: number | null;
   sps: number | null;
 };
 
@@ -32,15 +34,24 @@ const defaultStats: PublicStatsResponse = {
     queued: 0,
     running: 0,
   },
+  tasks: {
+    queued: 0,
+    running: 0,
+  },
+  historical: {
+    last24h: { completedJobs: 0, completedTasks: 0 },
+    last7d: { completedJobs: 0, completedTasks: 0 },
+    allTime: { completedJobs: 0, completedTasks: 0 },
+  },
   totalSamplesPerSeconds: 0,
 };
 
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("en-US").format(value);
 
-const getJobsValue = (stats: PublicStatsResponse): number | null => {
-  const queued = stats.jobs?.queued;
-  const running = stats.jobs?.running;
+const getActiveCount = (counts: PublicStatsResponse["jobs"]): number | null => {
+  const queued = counts?.queued;
+  const running = counts?.running;
 
   if (queued == null && running == null) {
     return null;
@@ -52,10 +63,17 @@ const getJobsValue = (stats: PublicStatsResponse): number | null => {
 const buildHistoryPoint = (stats: PublicStatsResponse): HistoryPoint | null => {
   const connected = stats.nodes?.connected ?? null;
   const rendering = stats.nodes?.rendering ?? null;
-  const jobs = getJobsValue(stats);
+  const jobs = getActiveCount(stats.jobs);
+  const tasks = getActiveCount(stats.tasks);
   const sps = stats.totalSamplesPerSeconds ?? null;
 
-  if (connected == null && rendering == null && jobs == null && sps == null) {
+  if (
+    connected == null &&
+    rendering == null &&
+    jobs == null &&
+    tasks == null &&
+    sps == null
+  ) {
     return null;
   }
 
@@ -64,6 +82,7 @@ const buildHistoryPoint = (stats: PublicStatsResponse): HistoryPoint | null => {
     connected: typeof connected === "number" ? connected : null,
     rendering: typeof rendering === "number" ? rendering : null,
     jobs: typeof jobs === "number" ? jobs : null,
+    tasks: typeof tasks === "number" ? tasks : null,
     sps: typeof sps === "number" ? sps : null,
   };
 };
@@ -239,40 +258,48 @@ export default function Stats({ initialStats = defaultStats }: StatsProps) {
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
-      <div className="mb-10 rounded-xl bg-base-200 p-6 shadow">
-        <h1 className="text-xl font-semibold mb-3">Service overview</h1>
-        <p className="text-sm text-gray-600 leading-6">
-          These statistics show the current activity on ChunkyCloud and refresh
-          every 30 seconds.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-        <Step
-          Title="Connected render nodes"
-          value={stats.nodes?.connected ?? 0}
-        />
-        <Step Title="Rendering nodes" value={stats.nodes?.rendering ?? 0} />
-        <Step
-          Title="Total samples / second"
-          value={(stats.totalSamplesPerSeconds ?? 0).toLocaleString()}
-        />
-        <Step Title="Queued jobs" value={stats.jobs?.queued ?? 0} />
-        <Step Title="Running jobs" value={stats.jobs?.running ?? 0} />
+      <h1 className="mb-6 text-2xl font-bold tracking-tight text-base-content sm:text-3xl">
+        Statistics
+      </h1>
+      <div className="flex flex-col gap-4 mb-8">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0 sm:overflow-hidden sm:rounded-box sm:bg-base-200 sm:shadow">
+          <div className="stats bg-base-200 shadow sm:rounded-none sm:border-e sm:border-dashed sm:border-base-content/10 sm:shadow-none">
+            <Step
+              Title="Total samples / second"
+              value={stats.totalSamplesPerSeconds ?? 0}
+            />
+          </div>
+          <div className="stats stats-horizontal grid-cols-2 bg-base-200 shadow sm:col-span-2 sm:rounded-none sm:shadow-none">
+            <Step
+              Title="Connected render nodes"
+              value={stats.nodes?.connected ?? 0}
+            />
+            <Step Title="Rendering nodes" value={stats.nodes?.rendering ?? 0} />
+          </div>
+        </div>
+        <div className="stats stats-horizontal grid-cols-2 bg-base-200 shadow">
+          <Step Title="Queued jobs" value={stats.jobs?.queued ?? 0} />
+          <Step Title="Running jobs" value={stats.jobs?.running ?? 0} />
+        </div>
+        <div className="stats stats-horizontal grid-cols-2 bg-base-200 shadow">
+          <Step Title="Queued tasks" value={stats.tasks?.queued ?? 0} />
+          <Step Title="Running tasks" value={stats.tasks?.running ?? 0} />
+        </div>
       </div>
 
       <div className="mb-8 rounded-xl bg-base-200 p-4 sm:p-6 shadow">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Live render activity</h2>
-            <p className="text-xs text-gray-500">
-              Updated from the public stats API.
+            <p className="mt-1 text-sm text-base-content/80">
+              Updated from the public stats API. Jobs and tasks include queued
+              and running work.
             </p>
           </div>
         </div>
 
         {history.length === 0 ? (
-          <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-gray-600 bg-base-100/40 text-sm text-gray-400">
+          <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-base-content/40 bg-base-100/40 text-sm text-base-content/80">
             Waiting for the first stats samples…
           </div>
         ) : (
@@ -392,7 +419,7 @@ export default function Stats({ initialStats = defaultStats }: StatsProps) {
               {seriesConfig.map((series) => (
                 <div
                   key={series.key}
-                  className="flex items-center gap-2 text-xs text-gray-300"
+                  className="flex items-center gap-2 text-sm text-base-content/80"
                 >
                   <span
                     className="inline-block h-2.5 w-2.5 rounded-full"
@@ -403,8 +430,7 @@ export default function Stats({ initialStats = defaultStats }: StatsProps) {
               ))}
             </div>
 
-            <div className="mt-3 flex items-center justify-between text-[11px] text-gray-500">
-              <span>Value</span>
+            <div className="mt-3 flex items-center justify-end text-sm text-base-content/80">
               <span>
                 {history.length > 1
                   ? `${formatTimestamp(history[0].timestamp)} → ${formatTimestamp(history[history.length - 1].timestamp)}`
@@ -415,24 +441,57 @@ export default function Stats({ initialStats = defaultStats }: StatsProps) {
         )}
       </div>
 
-      <div className="prose max-w-none bg-base-200 p-6 rounded-xl shadow">
-        <h2>How ChunkyCloud works</h2>
-        <p>
-          Each scene submitted for rendering becomes a{" "}
-          <strong>render job</strong>. Each job is split into{" "}
-          <strong>tasks</strong>, which are distributed across{" "}
-          <strong>render nodes</strong>. The number of tasks depends on the
-          image resolution and the target number of samples per pixel.
+      <div className="mb-8 rounded-xl bg-base-200 p-4 sm:p-6 shadow">
+        <h2 className="text-lg font-semibold">Historical data</h2>
+        <p className="mt-1 text-sm text-base-content/80">
+          Completed jobs and tasks by completion time.
         </p>
-        <p>
-          Once all tasks of a job are complete, a worker node merges the results
-          into a final image and, if enabled for the job, a render dump. A
-          single worker node currently handles this process.
-        </p>
-        <p>
-          When a job is cancelled, it is removed from the queue. Render nodes
-          stop processing its tasks shortly afterwards.
-        </p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="table w-full">
+            <caption className="sr-only">
+              Completed jobs and tasks by period
+            </caption>
+            <thead className="text-sm text-base-content/80">
+              <tr>
+                <th scope="col">Period</th>
+                <th scope="col" className="text-right">Completed jobs</th>
+                <th scope="col" className="text-right">Completed tasks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {([
+                ["last24h", "Last 24 hours"],
+                ["last7d", "Last 7 days"],
+                ["allTime", "All time"],
+              ] as const).map(([key, label]) => {
+                const period = stats.historical?.[key];
+                return (
+                  <tr key={key}>
+                    <th scope="row" className="font-medium">{label}</th>
+                    <td className="text-right tabular-nums">
+                      {period?.completedJobs != null
+                        ? formatNumber(period.completedJobs)
+                        : "—"}
+                    </td>
+                    <td className="text-right tabular-nums">
+                      {period?.completedTasks != null
+                        ? formatNumber(period.completedTasks)
+                        : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="mt-6 flex items-center justify-center gap-3 text-sm text-base-content/80">
+        <span className="relative inline-flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75 motion-reduce:animate-none" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
+        </span>
+        <span>Stats are updated every 30 seconds.</span>
       </div>
     </div>
   );

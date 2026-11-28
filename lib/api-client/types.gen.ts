@@ -333,6 +333,29 @@ export type ResourcePackResponse = {
     description: string;
 };
 
+export type HistoricalStatsPeriodResponse = {
+    /**
+     * Number of completed jobs, based on finishedAt
+     */
+    completedJobs: number;
+    /**
+     * Number of completed tasks, based on finishedAt
+     */
+    completedTasks: number;
+};
+
+export type HistoricalStatsResponse = {
+    /**
+     * Statistics for the last 24 hours
+     */
+    last24h: HistoricalStatsPeriodResponse;
+    /**
+     * Statistics for the last 7 days
+     */
+    last7d: HistoricalStatsPeriodResponse;
+    allTime: HistoricalStatsPeriodResponse;
+};
+
 export type PublicStatsResponse = {
     nodes?: {
         connected: number;
@@ -346,6 +369,11 @@ export type PublicStatsResponse = {
         queued: number;
         running: number;
     };
+    tasks?: {
+        queued: number;
+        running: number;
+    };
+    historical: HistoricalStatsResponse;
 };
 
 export type GetCurrentUserData = {
@@ -689,3 +717,16 @@ export type GetPublicStatsResponses = {
 };
 
 export type GetPublicStatsResponse = GetPublicStatsResponses[keyof GetPublicStatsResponses];
+
+export type GetPublicPrometheusStatsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/stats/prometheus';
+};
+
+export type GetPublicPrometheusStatsResponses = {
+    200: string;
+};
+
+export type GetPublicPrometheusStatsResponse = GetPublicPrometheusStatsResponses[keyof GetPublicPrometheusStatsResponses];

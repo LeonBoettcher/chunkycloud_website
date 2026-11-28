@@ -124,12 +124,20 @@ export type NextWorkerTaskResponse = {
         id: number;
         width: number;
         height: number;
+        spp: number;
+    };
+    scene: {
+        url: string;
     };
     tiles: Array<{
         x: number;
         y: number;
         width: number;
         height: number;
+        /**
+         * Samples per pixel contributed by this tile
+         */
+        spp: number;
         image: {
             url: string;
         };
@@ -278,6 +286,10 @@ export type GetNextTaskData = {
          * Memory limit, in megabytes, for a new task
          */
         memoryLimit?: number;
+        /**
+         * Whether to prioritize tasks from jobs owned by the node owner
+         */
+        prioritizeOwner?: boolean;
     };
     url: '/nodes/me/tasks/next';
 };
